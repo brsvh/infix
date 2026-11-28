@@ -3,9 +3,10 @@
   embark,
   embark-consult,
   fetchgit,
+  goto-chg,
   lib,
-  mu4e,
   melpaBuild,
+  mu4e,
   ...
 }:
 let
@@ -18,8 +19,8 @@ let
 
   src = fetchgit {
     url = "https://github.com/armindarvish/consult-mu.git";
-    rev = "8b54bbf86c2f112e3520eeeefb70d509b4590385";
-    hash = "sha256-nxutBOEO6qiPjSo7y3t1KWYb0n0AMKGl943N+uGTTjQ=";
+    rev = "50c05548082160f825ff8feaa244cd615dc9c838";
+    hash = "sha256-zEBIem+0b8uZzI0c1wEkPiOPbXID/SSqi/gruqjomdI=";
   };
 
   meta = {
@@ -42,6 +43,7 @@ melpaBuild {
     consult
     embark
     embark-consult
+    goto-chg
     mu4e
   ];
 }
