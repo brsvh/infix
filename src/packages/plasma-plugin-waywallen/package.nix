@@ -16,13 +16,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "plasma-plugin-waywallen";
-  version = "0.4.5";
+  version = "0.4.8";
 
   src = fetchFromGitHub {
     owner = "waywallen";
     repo = "waywallen-display";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-RJjxGK4saDmoOGhGtK68vdRRheLAZ6BoUkTL8hzNU/0=";
+    hash = "sha256-NupTcfWoE0LKGVBaIu7ooBUMtBcRF5zOsAvk94F9FNk=";
   };
 
   cmakeFlags = [
