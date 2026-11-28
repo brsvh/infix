@@ -1,6 +1,6 @@
 --- a/src/BrowserManager.ts
 +++ b/src/BrowserManager.ts
-@@ -211,7 +211,6 @@
+@@ -248,7 +248,6 @@
    async #launch(): Promise<Browser> {
      const {
        channel,
@@ -8,7 +8,7 @@
        headless,
        isolated = false,
        categoryExtensions: enableExtensions,
-@@ -224,7 +223,14 @@
+@@ -261,7 +260,14 @@
        ignoreDefaultChromeArg,
        proxyServer,
      } = this.#config.resolved;
