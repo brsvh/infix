@@ -1,10 +1,17 @@
 {
   buildNpmPackage,
   chromium,
+  esbuild,
   fetchFromGitHub,
+  fetchFromGitiles,
+  fetchurl,
+  gn,
   lib,
+  ninja,
   nodejs_24,
   npm-lockfile-fix,
+  python3,
+  typescript,
   browser ? chromium,
   ...
 }:
@@ -16,22 +23,68 @@ let
     maintainers
     ;
 
+  # devtools-frontend's bundled JS wrapper enforces an exact esbuild version match.
+  esbuildPinned = esbuild.overrideAttrs (
+    finalAttrs: _: {
+      version = "0.28.2";
+
+      src = fetchFromGitHub {
+        owner = "evanw";
+        repo = "esbuild";
+        rev = "v${finalAttrs.version}";
+        hash = "sha256-I1u+9U5Oj/KzxSjCxwyitwSuDKimatkbC3R2OtaUsfM=";
+      };
+    }
+  );
+
+  # devtools-frontend requires GN's public_inputs support from its pinned revision.
+  gnPinned =
+    (gn.override {
+      version = "0-unstable-f126a26";
+      rev = "f126a26ef94d5c4620d0e7d06e2390bc621d846a";
+      hash = "sha256-DZhUstFI1LhkvuWRcCgaerN/SXWrgxpzfCVnJUs9ojU=";
+    }).overrideAttrs
+      {
+        # Newer GN invokes $LD with compiler driver flags (-Wl,...) unless unset.
+        preConfigure = ''
+          unset LD
+        '';
+      };
+
   devtoolsFrontend = fetchFromGitHub {
     owner = "ChromeDevTools";
     repo = "devtools-frontend";
-    rev = "f22c645573adc85e4553747c577eebb874c3fb43";
-    hash = "sha256-Lst8HJczmpxxN/0Q9cG+Pxzhz/C91dGUpxPr8N5XHDQ=";
+    rev = "1105faa27fdd013695baa39243148f3a2eb65f86";
+    hash = "sha256-PffIe3bLdwA7DiVz+Rmh90Zx5WrVSe7e80p+1QXSG0o=";
+  };
+
+  devtoolsFrontendNodeModules = fetchurl {
+    name = "devtools-frontend-node-modules.tar.gz";
+    url = "https://storage.googleapis.com/chromium-nodejs/devtools-frontend/c67f72622077f8d20a0d641e63f95772120577b846ace3e3d434db9f13188350";
+    hash = "sha256-xn9yYiB3+NIKDWQeY/lXchIFd7hGrOPj1DTbnxMYg1A=";
+  };
+
+  chromiumBuild = fetchFromGitiles {
+    url = "https://chromium.googlesource.com/chromium/src/build";
+    rev = "ac2171d75a4fd3cb485f518a184b01239d700091";
+    hash = "sha256-XdAZ4+xj+caFnnRlUdScclEJdJPSu00o72Yqqe9VgMY=";
+  };
+
+  inspectorProtocol = fetchFromGitiles {
+    url = "https://chromium.googlesource.com/deps/inspector_protocol";
+    rev = "b8a1c19d1106cddaeff727ae3d51b71deb84bcd3";
+    hash = "sha256-WObhyuKeMiDWQaiqnZN75xA4nkaYudAjoAYNsgnxBL4=";
   };
 in
 buildNpmPackage (finalAttrs: {
   pname = "chrome-devtools";
-  version = "1.12.0";
+  version = "1.14.0";
 
   src = fetchFromGitHub {
     owner = "ChromeDevTools";
     repo = "chrome-devtools-mcp";
     tag = "chrome-devtools-mcp-v${finalAttrs.version}";
-    hash = "sha256-VsjhByYciw/uTYRdWw3eJOdiKOLReY5LjZ7kPWCOzHU=";
+    hash = "sha256-ZoOWRTg9+vjE12yyVUUOwOhWM6U/TXc5Y2EJ04EXD9g=";
 
     postFetch = ''
       ${getExe npm-lockfile-fix} "$out/package-lock.json"
@@ -39,13 +92,42 @@ buildNpmPackage (finalAttrs: {
   };
 
   nodejs = nodejs_24;
-  npmDepsHash = "sha256-ZUJQSiR8UCs/0Y+Dk9hlAJUO+Dswn9wbDpUDI5re2ns=";
-  npmBuildScript = "bundle";
+  npmDepsHash = "sha256-OIZ2C5WqriNCIL+vPVp9I/jZqrRXl0A9nJfCIOi5la0=";
 
-  # Fetch the pinned submodule separately, without its Git history.
+  # Populate the devtools-frontend checkout and wire Nixpkgs build tools in place of gclient/CIPD.
   postUnpack = ''
-    cp -R ${devtoolsFrontend}/. "$sourceRoot/third_party/devtools-frontend"
-    chmod -R u+w "$sourceRoot/third_party/devtools-frontend"
+    devtoolsDir="$sourceRoot/third_party/devtools-frontend"
+    cp -R ${devtoolsFrontend}/. "$devtoolsDir"
+    chmod -R u+w "$devtoolsDir"
+
+    mkdir -p "$devtoolsDir/node_modules"
+    tar -xzf ${devtoolsFrontendNodeModules} -C "$devtoolsDir/node_modules"
+
+    mkdir -p "$devtoolsDir/build"
+    cp -R ${chromiumBuild}/. "$devtoolsDir/build"
+    chmod -R u+w "$devtoolsDir/build"
+    touch "$devtoolsDir/build/config/gclient_args.gni"
+    printf 'LASTCHANGE=0-0\nLASTCHANGE_YEAR=2026\n' > "$devtoolsDir/build/util/LASTCHANGE"
+    printf '1795478400\n' > "$devtoolsDir/build/util/LASTCHANGE.committime"
+
+    mkdir -p "$devtoolsDir/third_party/inspector_protocol"
+    cp -R ${inspectorProtocol}/. "$devtoolsDir/third_party/inspector_protocol"
+    chmod -R u+w "$devtoolsDir/third_party/inspector_protocol"
+
+    mkdir -p \
+      "$devtoolsDir/buildtools/linux64" \
+      "$devtoolsDir/third_party/cpython3/host/bin" \
+      "$devtoolsDir/third_party/esbuild" \
+      "$devtoolsDir/third_party/ninja" \
+      "$devtoolsDir/third_party/node/linux/node-linux-x64/bin" \
+      "$devtoolsDir/third_party/typescript/linux-amd64/src"
+
+    ln -s ${getExe gnPinned} "$devtoolsDir/buildtools/linux64/gn"
+    ln -s ${getExe python3} "$devtoolsDir/third_party/cpython3/host/bin/python3"
+    ln -s ${getExe esbuildPinned} "$devtoolsDir/third_party/esbuild/esbuild"
+    ln -s ${getExe ninja} "$devtoolsDir/third_party/ninja/ninja"
+    ln -s ${getExe nodejs_24} "$devtoolsDir/third_party/node/linux/node-linux-x64/bin/node"
+    ln -s ${typescript}/lib/typescript "$devtoolsDir/third_party/typescript/linux-amd64/src/lib"
   '';
 
   patches = [
@@ -59,8 +141,13 @@ buildNpmPackage (finalAttrs: {
   # npmConfigHook skips the root prepare script, which fixes trace-engine types.
   preBuild = ''
     node scripts/prepare.ts
-    # Keep development dependencies during npm ci, then build release bundles.
-    export NODE_ENV=production
+  '';
+
+  buildPhase = ''
+    runHook preBuild
+    node scripts/gn-gen.ts --args=is_debug=false
+    node scripts/ninja.ts -j "$NIX_BUILD_CORES" src:all
+    runHook postBuild
   '';
 
   npmPackFlags = [
