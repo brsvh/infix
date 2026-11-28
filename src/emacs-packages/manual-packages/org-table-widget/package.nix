@@ -16,8 +16,8 @@ let
 
   src = fetchgit {
     url = "https://github.com/yibie/org-table-widget.git";
-    rev = "20d9dd5b8d1a8e796aa1ee807f6df3b136b0c82c";
-    hash = "sha256-5edz+Hpik8jpTqcIEg2jvclsS56/BmoCdqZfx313QbA=";
+    rev = "9dc95fd19ed06642ed34849d2bfa7323809633f7";
+    hash = "sha256-jlAh0jgS8xrPvp9pqrjbozuPvSheGd9lNcwo+f4ItHk=";
   };
 
   meta = {
