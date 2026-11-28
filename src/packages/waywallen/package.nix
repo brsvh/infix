@@ -13,13 +13,16 @@
   libglvnd,
   libpulseaudio,
   libva,
+  libxml2,
   lito,
   llvmPackages_22,
+  lua5_5,
   ninja,
   pkg-config,
   protobuf,
   qt6,
   rustc,
+  stdenv,
   stdenvNoCC,
   vulkan-headers,
   vulkan-loader,
@@ -49,14 +52,14 @@ let
 in
 llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
   pname = "waywallen";
-  version = "0.5.0";
+  version = "0.6.3";
 
   src = fetchFromGitHub {
     owner = "waywallen";
     repo = "waywallen";
     tag = "v${finalAttrs.version}";
     fetchLFS = true;
-    hash = "sha256-oeovQrL/Lr+D3o93D/kpjjt/pYtW2Q+cikX4JaClBjw=";
+    hash = "sha256-xxyc/VyonP/+ghu4S1sqWahMNT1Ngth7yba0wu8CLc4=";
   };
 
   sourceBundle = lito.fetchSourceBundle {
@@ -66,7 +69,7 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
       version
       ;
 
-    hash = "sha256-IWXpYwLidftgKap9ZoRKpSzakBmi4iQRJFD57wHj5ww=";
+    hash = "sha256-3edp0zbWdUD136J7LYglTkYNy/K5RHF5dOz3q06dnoc=";
   };
 
   disallowedReferences = [
@@ -102,6 +105,8 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
     libglvnd
     libpulseaudio
     libva
+    libxml2
+    lua5_5
     qt6.qtbase
     qt6.qtdeclarative
     qt6.qtgrpc
@@ -119,6 +124,39 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
   ];
 
   dontConfigure = true;
+
+  preBuild = ''
+    # Lito links host build tools with ld.lld directly, bypassing ld-wrapper RPATHs.
+    export NIX_LDFLAGS="''${NIX_LDFLAGS:-} -rpath ${
+      makeLibraryPath [ stdenv.cc.cc.lib ]
+    }"
+
+    # Clang's wrapper omits GCC's lib and backward include directories,
+    # hiding libstdc++.modules.json and <strstream> (used by GCC's std module).
+    mkdir -p "$TMPDIR/bin"
+    cat > "$TMPDIR/bin/clang++" <<EOF
+    #!${stdenv.shell}
+    for arg in "\$@"; do
+      case "\$arg" in
+        -print-file-name=*)
+          exec ${llvmPackages_22.stdenv.cc}/bin/clang++ \
+            -B${stdenv.cc.cc}/lib \
+            -B${stdenv.cc.cc.lib}/lib \
+            "\$@"
+          ;;
+        -E|-c|--precompile|-fsyntax-only)
+          exec ${llvmPackages_22.stdenv.cc}/bin/clang++ \
+            -cxx-isystem ${stdenv.cc.cc}/include/c++/${stdenv.cc.cc.version}/backward \
+            "\$@"
+          ;;
+      esac
+    done
+    exec ${llvmPackages_22.stdenv.cc}/bin/clang++ "\$@"
+    EOF
+    chmod +x "$TMPDIR/bin/clang++"
+    export PATH="$TMPDIR/bin:$PATH"
+    export CXX="$TMPDIR/bin/clang++"
+  '';
 
   buildPhase = ''
     runHook preBuild
