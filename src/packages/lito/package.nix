@@ -39,34 +39,48 @@ let
   rstdSrc = fetchFromGitHub {
     owner = "litocpp";
     repo = "rstd";
-    rev = "05748d842307476dd86dfa14237838295cb5ec77";
-    hash = "sha256-e5bE9b420mymOLJo5N5yltKTtRUQXeyRyURS5Xdje0g=";
+    rev = "a664da0e8bdd62f5e60c2862b6bd481006ca4218";
+    hash = "sha256-u6KH0e9Vu4s8lugard04mEpwTHN/21fnCH+RR3i3VIQ=";
+  };
+
+  ligraphSrc = fetchFromGitHub {
+    owner = "litocpp";
+    repo = "ligraph";
+    rev = "26cfca9b2306f1de389487cabfe37f16363ee24f";
+    hash = "sha256-6k8wdc54+LD8JSQYiVxyxoH7fy/2ysdHXL3+UMGPRJw=";
   };
 
   luatoSrc = fetchFromGitHub {
     owner = "litocpp";
     repo = "luato";
-    rev = "df0c6f2d1cce2051b4711d36067619eda7933683";
-    hash = "sha256-XL1evcZbZJ2LfTi5T9UQ+4YBEw5YnDsGeY3IBS+Fs5U=";
+    rev = "500fa77514f1ea32c9dffd1d68a16ab5bd31e069";
+    hash = "sha256-fLTRb1O2v3v+miUQuHX95BXToYVhZcwduwoqB1/CNAg=";
   };
 
   licryptoSrc = fetchFromGitHub {
     owner = "litocpp";
     repo = "licrypto";
-    rev = "1199a8fe2b119774a85adbd33043fc5ef7b20d3c";
-    hash = "sha256-9aeEoT7M3hIXWylKLy4wKXnomSQII+Bftd94kWNm5pw=";
+    rev = "4f5f0432d4566d66745b448d617f6b1b36ae6db9";
+    hash = "sha256-qvXyZqGNc+yC6CmTN6puGB8LKivzEWffBPbDG/6orjA=";
+  };
+
+  lirestoSrc = fetchFromGitHub {
+    owner = "litocpp";
+    repo = "liresto";
+    rev = "39a1bc0f01762ce702a45a0cfcb92035229a5035";
+    hash = "sha256-JlLAE3EUjpY+WeY38+3xW1Wm8OJuifpFHvdRHoE6kf4=";
   };
 in
 llvmPackages_22.libcxxStdenv.mkDerivation
   (finalAttrs: {
     pname = "lito";
-    version = "0.8.8";
+    version = "0.8.13";
 
     src = fetchFromGitHub {
       owner = "litocpp";
       repo = "lito";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-3JIy3fFxzuUmqW0QmttWIAN2UvxtxxHs1GeanAm8HVo=";
+      hash = "sha256-hDKcPRwhahBX3PCDE/uZYJa0KtMuQjqik0P9DfrVG6w=";
     };
 
     patches = [
@@ -91,8 +105,10 @@ llvmPackages_22.libcxxStdenv.mkDerivation
     postUnpack = ''
       mkdir -p "$sourceRoot/deps"
       cp -R ${rstdSrc} "$sourceRoot/deps/rstd"
+      cp -R ${ligraphSrc} "$sourceRoot/deps/ligraph"
       cp -R ${luatoSrc} "$sourceRoot/deps/luato"
       cp -R ${licryptoSrc} "$sourceRoot/deps/licrypto"
+      cp -R ${lirestoSrc} "$sourceRoot/deps/liresto"
       chmod -R u+w "$sourceRoot/deps"
     '';
 
@@ -107,8 +123,10 @@ llvmPackages_22.libcxxStdenv.mkDerivation
     preConfigure = ''
       cmakeFlagsArray+=(
         "-DFETCHCONTENT_SOURCE_DIR_RSTD=$PWD/deps/rstd"
+        "-DFETCHCONTENT_SOURCE_DIR_LIGRAPH=$PWD/deps/ligraph"
         "-DFETCHCONTENT_SOURCE_DIR_LUATO=$PWD/deps/luato"
         "-DFETCHCONTENT_SOURCE_DIR_LICRYPTO=$PWD/deps/licrypto"
+        "-DFETCHCONTENT_SOURCE_DIR_LIRESTO=$PWD/deps/liresto"
       )
     '';
 
@@ -138,9 +156,11 @@ llvmPackages_22.libcxxStdenv.mkDerivation
     ];
 
     disallowedReferences = [
-      rstdSrc
-      luatoSrc
       licryptoSrc
+      ligraphSrc
+      lirestoSrc
+      luatoSrc
+      rstdSrc
     ];
 
     passthru = {
