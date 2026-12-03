@@ -16,6 +16,10 @@ let
 in
 packages
 // {
+  gnomeExtensions = prev.gnomeExtensions // {
+    waywallen = final.gnome-shell-extension-waywallen;
+  };
+
   onlyoffice-documentserver =
     let
       inherit (prev.lib)
