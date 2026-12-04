@@ -5,7 +5,8 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const github = 'https://api.github.com/repos/brsvh/infix';
-const storePath = /^\/nix\/store\/[0-9a-df-np-sv-z]{32}-[^/\s]+$/;
+const storePath = /^\/nix\/store\/([0-9a-df-np-sv-z]{32})-[^/\s]+$/;
+const cacheProbeConcurrency = 16;
 const networkCodes = new Set([
   'ECONNRESET',
   'ECONNREFUSED',
@@ -67,6 +68,32 @@ async function retry(name, stage, operation) {
   }
 }
 
+function networkFailure(context, error) {
+  const aggregateCode = Array.isArray(error.cause?.errors)
+    ? error.cause.errors.find(
+        (cause) =>
+          typeof cause?.code === 'string' && networkCodes.has(cause.code),
+      )?.code
+    : undefined;
+  const code = error.cause?.code || aggregateCode || error.code;
+  const type = typeof code === 'string' && code ? code : error.name;
+  const failure = new Error(`${context}: ${type}`, {
+    cause: error,
+  });
+  failure.retryable = networkCodes.has(type);
+  return failure;
+}
+
+function retryableHttpStatus(status) {
+  return (
+    [
+      408,
+      429,
+    ].includes(status)
+    || (status >= 500 && status < 600)
+  );
+}
+
 async function currentRevision(rev, token) {
   let response;
   let body;
@@ -88,21 +115,12 @@ async function currentRevision(rev, token) {
       await response.body?.cancel().catch(() => undefined);
     }
   } catch (error) {
-    const code = error.cause?.code ?? error.code;
-    const type = typeof code === 'string' ? code : error.name;
-    const failure = new Error(`Cannot read main: ${type}`);
-    failure.retryable = networkCodes.has(type);
-    throw failure;
+    throw networkFailure('Cannot read main', error);
   }
 
   if (!response.ok) {
     const error = new Error(`GitHub returned HTTP ${response.status}`);
-    error.retryable =
-      [
-        408,
-        429,
-      ].includes(response.status)
-      || (response.status >= 500 && response.status < 600);
+    error.retryable = retryableHttpStatus(response.status);
     throw error;
   }
 
@@ -113,6 +131,132 @@ async function currentRevision(rev, token) {
   }
 
   return head === rev;
+}
+
+async function cacheHasPath(cacheUrl, item, signal) {
+  const match = storePath.exec(item);
+
+  if (!match) {
+    throw new Error(`Invalid store path: ${item}`);
+  }
+
+  let response;
+
+  try {
+    response = await fetch(`${cacheUrl}/${match[1]}.narinfo`, {
+      method: 'HEAD',
+      headers: {
+        'cache-control': 'no-cache',
+        'user-agent': 'infix-ci',
+      },
+      redirect: 'error',
+      signal: AbortSignal.any([
+        signal,
+        AbortSignal.timeout(30000),
+      ]),
+    });
+    await response.body?.cancel().catch(() => undefined);
+  } catch (error) {
+    throw networkFailure(`Cannot query cache for ${item}`, error);
+  }
+
+  if (response.status === 200) {
+    return true;
+  }
+
+  if (response.status === 404) {
+    return false;
+  }
+
+  const error = new Error(`Cache returned HTTP ${response.status} for ${item}`);
+  error.retryable = retryableHttpStatus(response.status);
+  throw error;
+}
+
+async function probeCache(cacheUrl, paths, timeout = 5 * 60 * 1000) {
+  if (paths.length === 0) {
+    return {
+      missing: [],
+      present: [],
+    };
+  }
+
+  const controller = new AbortController();
+  const found = new Array(paths.length).fill(false);
+  let next = 0;
+  let firstError;
+
+  const timer = setTimeout(() => {
+    if (!firstError) {
+      // A deadline alone does not establish a transient network failure.
+      firstError = new Error(
+        `Cache probe exceeded its ${timeout / 60000}m deadline`,
+      );
+      controller.abort();
+    }
+  }, timeout);
+
+  async function worker() {
+    while (!firstError) {
+      const index = next;
+
+      if (index >= paths.length) {
+        return;
+      }
+
+      next += 1;
+
+      try {
+        found[index] = await cacheHasPath(
+          cacheUrl,
+          paths[index],
+          controller.signal,
+        );
+      } catch (error) {
+        if (!firstError) {
+          firstError = error;
+          controller.abort();
+        }
+
+        return;
+      }
+    }
+  }
+
+  const workers = Math.min(cacheProbeConcurrency, paths.length);
+
+  try {
+    await Promise.all(
+      Array.from(
+        {
+          length: workers,
+        },
+        worker,
+      ),
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (firstError) {
+    throw firstError;
+  }
+
+  const missing = [];
+  const present = [];
+
+  for (let index = 0; index < paths.length; index += 1) {
+    if (found[index]) {
+      present.push(paths[index]);
+    } else {
+      missing.push(paths[index]);
+    }
+  }
+
+  return {
+    missing,
+    present,
+  };
 }
 
 async function nix(args, paths, timeout = 5 * 60 * 1000) {
@@ -330,6 +474,14 @@ async function publish({ cache, name, rev, roots }) {
   ];
 
   async function inspectCache() {
+    // Nix 2.35+ fails `nix path-info --json` when any requested path is absent
+    // from the remote binary cache instead of emitting `null`.
+    const { missing, present: candidates } = await probeCache(cache.url, paths);
+
+    if (candidates.length === 0) {
+      return missing;
+    }
+
     const published = JSON.parse(
       await nix(
         [
@@ -339,14 +491,22 @@ async function publish({ cache, name, rev, roots }) {
           '1',
           ...remote,
         ],
-        paths,
+        candidates,
       ),
     );
-    const missing = [];
+
+    if (
+      !published
+      || typeof published !== 'object'
+      || Array.isArray(published)
+    ) {
+      throw new Error('Invalid cache path-info output');
+    }
+
     const present = [];
 
-    for (const item of paths) {
-      if (published[item] === null) {
+    for (const item of candidates) {
+      if (!Object.hasOwn(published, item) || published[item] === null) {
         missing.push(item);
         continue;
       }
