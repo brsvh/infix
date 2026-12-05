@@ -54,6 +54,16 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
   pname = "waywallen";
   version = "0.6.3";
 
+  outputs = [
+    "out"
+    "lib"
+    "dev"
+  ];
+
+  propagatedBuildOutputs = [
+    "lib"
+  ];
+
   src = fetchFromGitHub {
     owner = "waywallen";
     repo = "waywallen";
@@ -69,12 +79,13 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
       version
       ;
 
-    hash = "sha256-3edp0zbWdUD136J7LYglTkYNy/K5RHF5dOz3q06dnoc=";
+    hash = "sha256-ToxHjv+xmdPBSEB714oi2fjbhZNRFxD0GCYt2ydBZyc=";
   };
 
   disallowedReferences = [
     finalAttrs.sourceBundle
     lito
+    qt6.qttools
   ];
 
   # Lito's C++ binaries lack the Nix runtime library search paths.
@@ -123,9 +134,25 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
     "fortify3"
   ];
 
+  dontAutoPatchelf = true;
+  dontBuild = true;
   dontConfigure = true;
+  dontWrapQtApps = true;
 
-  preBuild = ''
+  # Lito's built-in release profile disables stripping and LTO, and overrides
+  # Cargo's profile settings for the Rust daemon.
+  postPatch = ''
+    cat >> lito.toml <<'EOF'
+
+    [profile.release]
+    strip = "symbols"
+    lto = "thin"
+    EOF
+  '';
+
+  preInstall = ''
+    export LITO_ALLOWED_ROOTS="${builtins.storeDir}"
+
     # Lito links host build tools with ld.lld directly, bypassing ld-wrapper RPATHs.
     export NIX_LDFLAGS="''${NIX_LDFLAGS:-} -rpath ${
       makeLibraryPath [ stdenv.cc.cc.lib ]
@@ -158,8 +185,8 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
     export CXX="$TMPDIR/bin/clang++"
   '';
 
-  buildPhase = ''
-    runHook preBuild
+  installPhase = ''
+    runHook preInstall
     export HOME="$TMPDIR/home"
     export XDG_DATA_HOME="$TMPDIR/lito"
     mkdir -p "$HOME"
@@ -168,36 +195,109 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
     mkdir -p "$sourceBundleDir"
     tar -xzf ${finalAttrs.sourceBundle} -C "$sourceBundleDir"
     ln -s "$sourceBundleDir/v1/cargo/"*/vendor "$sourceBundleDir/v1/cargo/vendor"
-    lito build \
-      --locked \
-      --offline \
-      --source-bundle "$sourceBundleDir" \
-      --profile release \
-      -j "$NIX_BUILD_CORES"
-    runHook postBuild
-  '';
-
-  installPhase = ''
-    runHook preInstall
     lito install \
       --locked \
       --offline \
       --source-bundle "$sourceBundleDir" \
       --profile release \
+      --no-default-features \
+      -j "$NIX_BUILD_CORES" \
       --prefix "$out" \
       --force
     runHook postInstall
   '';
 
-  qtWrapperArgs = [
-    "--prefix"
-    "LD_LIBRARY_PATH"
-    ":"
-    (makeLibraryPath [
-      ffmpeg
-      libpulseaudio
-    ])
-  ];
+  # waywallen-ui uses the QML copy compiled into the binary; share/qml and
+  # waywallen-i18n are only for external consumers and development.
+  postInstall = ''
+    moveToOutput "lib/libwaywallen-bridge.so" "$lib"
+    moveToOutput "share/qml" "$dev"
+    moveToOutput "bin/waywallen-i18n" "$dev"
+  '';
+
+  # Run autoPatchelf before appending dlopen-only libraries so autoPatchelf
+  # does not overwrite those RUNPATH entries.  Only waywallen-ui links Qt6.
+  postFixup = ''
+    autoPatchelf "$out" "$lib" "$dev"
+    substituteInPlace "$dev/lib/pkgconfig/waywallen-bridge.pc" \
+      --replace-fail 'libdir=''${prefix}/lib' "libdir=$lib/lib"
+    patchelf --add-rpath ${
+      makeLibraryPath [
+        libglvnd
+        vulkan-loader
+      ]
+    } "$lib/lib/libwaywallen-bridge.so"
+    patchelf --add-rpath ${
+      makeLibraryPath [
+        libpulseaudio
+      ]
+    } "$out/bin/waywallen"
+    patchelf --add-rpath ${
+      makeLibraryPath [
+        libpulseaudio
+        vulkan-loader
+      ]
+    } "$out/bin/waywallen-video-renderer"
+    patchelf --add-rpath ${
+      makeLibraryPath [
+        vulkan-loader
+      ]
+    } "$out/bin/waywallen-image-renderer"
+    patchelf --add-rpath ${
+      makeLibraryPath [
+        vulkan-loader
+      ]
+    } "$out/bin/waywallen-gltf-renderer"
+    # qttools is only needed for lrelease at build time, not as a runtime Qt plugin path.
+    filteredQtWrapperArgs=()
+    for (( i = 0; i < ''${#qtWrapperArgs[@]}; i += 1 )); do
+      if [[ "''${qtWrapperArgs[i]}" == "--prefix" && "''${qtWrapperArgs[i + 3]:-}" == *${qt6.qttools}* ]]; then
+        i=$((i + 3))
+        continue
+      fi
+      filteredQtWrapperArgs+=("''${qtWrapperArgs[i]}")
+    done
+    qtWrapperArgs=("''${filteredQtWrapperArgs[@]}")
+    wrapQtApp "$out/bin/waywallen-ui"
+  '';
+
+  doInstallCheck = true;
+
+  installCheckPhase = ''
+    runHook preInstallCheck
+    ! grep -aFq "version https://git-lfs.github.com/spec/v1" \
+      "$out/bin/.waywallen-ui-wrapped"
+    test -f "$lib/lib/libwaywallen-bridge.so"
+    test -f "$dev/lib/pkgconfig/waywallen-bridge.pc"
+    grep -Fq "libdir=$lib/lib" "$dev/lib/pkgconfig/waywallen-bridge.pc"
+    grep -Fq "includedir=$dev/include" "$dev/lib/pkgconfig/waywallen-bridge.pc"
+    patchelf --print-rpath "$lib/lib/libwaywallen-bridge.so" | grep -Fq "${makeLibraryPath [ libglvnd ]}"
+    patchelf --print-rpath "$lib/lib/libwaywallen-bridge.so" | grep -Fq "${
+      makeLibraryPath [ vulkan-loader ]
+    }"
+    patchelf --print-rpath "$out/bin/waywallen" | grep -Fq "${
+      makeLibraryPath [ libpulseaudio ]
+    }"
+    patchelf --print-rpath "$out/bin/waywallen-video-renderer" | grep -Fq "${
+      makeLibraryPath [ libpulseaudio ]
+    }"
+    patchelf --print-rpath "$out/bin/waywallen-video-renderer" | grep -Fq "${
+      makeLibraryPath [ vulkan-loader ]
+    }"
+    patchelf --print-rpath "$out/bin/waywallen-image-renderer" | grep -Fq "${
+      makeLibraryPath [ vulkan-loader ]
+    }"
+    patchelf --print-rpath "$out/bin/waywallen-gltf-renderer" | grep -Fq "${
+      makeLibraryPath [ vulkan-loader ]
+    }"
+    test -f "$dev/bin/waywallen-i18n"
+    test -d "$dev/share/qml/waywallen/ui"
+    test ! -e "$out/bin/waywallen-i18n"
+    test ! -e "$out/share/qml"
+    "$out/bin/waywallen" --help > /dev/null
+    "$out/bin/waywallen-switch" --help > /dev/null
+    runHook postInstallCheck
+  '';
 
   meta = {
     inherit (lito.meta) platforms;
