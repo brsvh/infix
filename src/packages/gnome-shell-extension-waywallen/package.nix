@@ -33,13 +33,13 @@ let
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "gnome-shell-extension-waywallen";
-  version = "0.4.8";
+  version = "0.4.9";
 
   src = fetchFromGitHub {
     owner = "waywallen";
     repo = "waywallen-display";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-NupTcfWoE0LKGVBaIu7ooBUMtBcRF5zOsAvk94F9FNk=";
+    hash = "sha256-7dpYgLIuMGd2ZvO8fgrnmARJ+HFI1aG3YMd0QCWEbt0=";
   };
 
   cmakeFlags = [
