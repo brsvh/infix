@@ -5,6 +5,7 @@
   curl,
   fetchFromGitHub,
   git,
+  git-lfs,
   gnutar,
   gzip,
   lib,
@@ -12,7 +13,6 @@
   lua5_5,
   ninja,
   python3,
-  replaceVars,
   stdenvNoCC,
   versionCheckHook,
   zstd,
@@ -39,8 +39,8 @@ let
   rstdSrc = fetchFromGitHub {
     owner = "litocpp";
     repo = "rstd";
-    rev = "a664da0e8bdd62f5e60c2862b6bd481006ca4218";
-    hash = "sha256-u6KH0e9Vu4s8lugard04mEpwTHN/21fnCH+RR3i3VIQ=";
+    rev = "16d60437d5ef5dfbe8d73701881073a6f583f76c";
+    hash = "sha256-r8kRM561ajGkVx5qj8FyKPLmQibDZcFUtzTAom7Gec4=";
   };
 
   ligraphSrc = fetchFromGitHub {
@@ -74,20 +74,14 @@ in
 llvmPackages_22.libcxxStdenv.mkDerivation
   (finalAttrs: {
     pname = "lito";
-    version = "0.8.13";
+    version = "0.8.14";
 
     src = fetchFromGitHub {
       owner = "litocpp";
       repo = "lito";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-hDKcPRwhahBX3PCDE/uZYJa0KtMuQjqik0P9DfrVG6w=";
+      hash = "sha256-b9ptFxZ6sW3sprs9s+Zto+6Rb549TqLVlVhj39RwXFs=";
     };
-
-    patches = [
-      (replaceVars ./depfile-store-roots.patch {
-        storeDir = builtins.storeDir;
-      })
-    ];
 
     nativeBuildInputs = [
       cmake
@@ -185,6 +179,7 @@ llvmPackages_22.libcxxStdenv.mkDerivation
             cmake
             curl
             git
+            git-lfs
             gnutar
             gzip
             finalAttrs.finalPackage
@@ -200,13 +195,19 @@ llvmPackages_22.libcxxStdenv.mkDerivation
             export HOME="$TMPDIR/home"
             export XDG_DATA_HOME="$TMPDIR/lito"
             mkdir -p "$HOME"
+            git lfs install --skip-repo
             # Lito needs an unlocked fetch to populate the offline registry cache.
             cp lito.lock "$TMPDIR/lito.lock"
             lito fetch --output bundle
             cmp lito.lock "$TMPDIR/lito.lock"
+            for repo in bundle/v1/git/*; do
+              if [ -d "$repo/.git" ]; then
+                git -C "$repo" lfs pull
+              fi
+            done
             # Git hook samples embed the build platform's shell store paths.
             # Keep only stable checkout metadata and locked registry releases.
-            rm -rf bundle/v1/git/*/.git/{hooks,index,logs}
+            rm -rf bundle/v1/git/*/.git/{hooks,index,lfs,logs}
             python3 <<'PY'
             import json
             import tomllib
