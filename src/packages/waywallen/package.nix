@@ -160,6 +160,9 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
 
     # Clang's wrapper omits GCC's lib and backward include directories,
     # hiding libstdc++.modules.json and <strstream> (used by GCC's std module).
+    # Export CPLUS_INCLUDE_PATH so clang-scan-deps (invoked directly by CMake)
+    # also resolves <strstream> when scanning libstdc++'s std.cc module.
+    export CPLUS_INCLUDE_PATH="${stdenv.cc.cc}/include/c++/${stdenv.cc.cc.version}/backward''${CPLUS_INCLUDE_PATH:+:$CPLUS_INCLUDE_PATH}"
     mkdir -p "$TMPDIR/bin"
     cat > "$TMPDIR/bin/clang++" <<EOF
     #!${stdenv.shell}
