@@ -40,9 +40,9 @@ let
   # devtools-frontend requires GN's public_inputs support from its pinned revision.
   gnPinned =
     (gn.override {
-      version = "0-unstable-f126a26";
-      rev = "f126a26ef94d5c4620d0e7d06e2390bc621d846a";
-      hash = "sha256-DZhUstFI1LhkvuWRcCgaerN/SXWrgxpzfCVnJUs9ojU=";
+      version = "0-unstable-8bd5f7a";
+      rev = "8bd5f7a61c5b59296a1826b1a1062cd7d9eb78ae";
+      hash = "sha256-fiuyMKNfzlBwQF0ttOO+pPtDbopFaDswykCbZXybT2Y=";
     }).overrideAttrs
       {
         # Newer GN invokes $LD with compiler driver flags (-Wl,...) unless unset.
@@ -54,8 +54,8 @@ let
   devtoolsFrontend = fetchFromGitHub {
     owner = "ChromeDevTools";
     repo = "devtools-frontend";
-    rev = "1105faa27fdd013695baa39243148f3a2eb65f86";
-    hash = "sha256-PffIe3bLdwA7DiVz+Rmh90Zx5WrVSe7e80p+1QXSG0o=";
+    rev = "7f11eaf713bd15f733cc967e20df5dedd4485a24";
+    hash = "sha256-7uVbqc3xABsRbCXzhtSdoa9zRdTHE6sbucD93Am/Jn0=";
   };
 
   devtoolsFrontendNodeModules = fetchurl {
@@ -66,25 +66,25 @@ let
 
   chromiumBuild = fetchFromGitiles {
     url = "https://chromium.googlesource.com/chromium/src/build";
-    rev = "ac2171d75a4fd3cb485f518a184b01239d700091";
-    hash = "sha256-XdAZ4+xj+caFnnRlUdScclEJdJPSu00o72Yqqe9VgMY=";
+    rev = "075a86879493459a32a7348168b607ac9d16585c";
+    hash = "sha256-ngg/oiOpcwAoHyTbi7DOR5Stc8XuwdZkRbi+ZlYWFCU=";
   };
 
   inspectorProtocol = fetchFromGitiles {
     url = "https://chromium.googlesource.com/deps/inspector_protocol";
-    rev = "b8a1c19d1106cddaeff727ae3d51b71deb84bcd3";
-    hash = "sha256-WObhyuKeMiDWQaiqnZN75xA4nkaYudAjoAYNsgnxBL4=";
+    rev = "6fc5ab2adb44e3c093aafa77ad4cb42291ffe7ea";
+    hash = "sha256-fpQ9AchFoD4YxFShpkuVkTLgofYKKqSF8QvXGWqafcs=";
   };
 in
 buildNpmPackage (finalAttrs: {
   pname = "chrome-devtools";
-  version = "1.14.0";
+  version = "1.16.0";
 
   src = fetchFromGitHub {
     owner = "ChromeDevTools";
     repo = "chrome-devtools-mcp";
     tag = "chrome-devtools-mcp-v${finalAttrs.version}";
-    hash = "sha256-ZoOWRTg9+vjE12yyVUUOwOhWM6U/TXc5Y2EJ04EXD9g=";
+    hash = "sha256-Fe2zMthANAi+NOJg05RB4eNFzmglQc/aJRNWTz+SW28=";
 
     postFetch = ''
       ${getExe npm-lockfile-fix} "$out/package-lock.json"
@@ -92,11 +92,11 @@ buildNpmPackage (finalAttrs: {
   };
 
   nodejs = nodejs_24;
-  npmDepsHash = "sha256-OIZ2C5WqriNCIL+vPVp9I/jZqrRXl0A9nJfCIOi5la0=";
+  npmDepsHash = "sha256-rgwJ4JyytBSwnPLPLn5qsYABGES9bW6kIN64xQtso+c=";
 
   # Populate the devtools-frontend checkout and wire Nixpkgs build tools in place of gclient/CIPD.
   postUnpack = ''
-    devtoolsDir="$sourceRoot/third_party/devtools-frontend"
+    devtoolsDir="$TMPDIR/devtools-frontend"
     cp -R ${devtoolsFrontend}/. "$devtoolsDir"
     chmod -R u+w "$devtoolsDir"
 
@@ -108,7 +108,7 @@ buildNpmPackage (finalAttrs: {
     chmod -R u+w "$devtoolsDir/build"
     touch "$devtoolsDir/build/config/gclient_args.gni"
     printf 'LASTCHANGE=0-0\nLASTCHANGE_YEAR=2026\n' > "$devtoolsDir/build/util/LASTCHANGE"
-    printf '1795478400\n' > "$devtoolsDir/build/util/LASTCHANGE.committime"
+    printf '1796860800\n' > "$devtoolsDir/build/util/LASTCHANGE.committime"
 
     mkdir -p "$devtoolsDir/third_party/inspector_protocol"
     cp -R ${inspectorProtocol}/. "$devtoolsDir/third_party/inspector_protocol"
@@ -145,8 +145,20 @@ buildNpmPackage (finalAttrs: {
 
   buildPhase = ''
     runHook preBuild
-    node scripts/gn-gen.ts --args=is_debug=false
-    node scripts/ninja.ts -j "$NIX_BUILD_CORES" src:all
+    devtoolsDir="$TMPDIR/devtools-frontend"
+    rm -rf "$devtoolsDir/for_agents"
+    mkdir -p "$devtoolsDir/for_agents"
+    cp -al "$PWD/." "$devtoolsDir/for_agents"
+    (
+      cd "$devtoolsDir"
+      export NODE_OPTIONS="''${NODE_OPTIONS:-} --max_old_space_size=4096"
+      ./buildtools/linux64/gn gen out/Default --args=is_debug=false
+      ./third_party/ninja/ninja -C out/Default -j "$NIX_BUILD_CORES" for_agents/src:all
+    )
+    node scripts/stage-npm-package.ts \
+      --devtools-dir "$devtoolsDir" \
+      --out-dir out/Default \
+      --dest "$PWD"
     runHook postBuild
   '';
 
