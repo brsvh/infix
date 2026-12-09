@@ -91,10 +91,6 @@
         systems = {
           follows = "systems";
         };
-
-        treefmt-nix = {
-          follows = "blank";
-        };
       };
 
       url = "git+https://github.com/numtide/llm-agents.nix?ref=main";
