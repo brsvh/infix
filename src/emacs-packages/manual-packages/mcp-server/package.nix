@@ -14,8 +14,8 @@ let
 
   src = fetchgit {
     url = "https://github.com/rhblind/emacs-mcp-server.git";
-    rev = "a5d749cf9880598f66308545985526fd4460627f";
-    hash = "sha256-ugaOqSnphgUKVm0+sem6oNthOFHIB5uIpksyTuGSsxE=";
+    rev = "6509202560334fbbd6e989c600293c860ca76be0";
+    hash = "sha256-yF0ojr/+CGhCA7lhzhUijQ6qcWC6jY6EbgK6+8TM7jo=";
   };
 
   meta = {
