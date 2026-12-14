@@ -3,7 +3,7 @@
 
   inputs = {
     nixpkgs = {
-      url = "git+https://github.com/NixOS/nixpkgs.git?ref=nixpkgs-unstable";
+      url = "git+https://github.com/NixOS/nixpkgs.git?ref=nixos-unstable";
     };
   };
 
