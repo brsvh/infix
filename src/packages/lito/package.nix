@@ -39,8 +39,8 @@ let
   rstdSrc = fetchFromGitHub {
     owner = "litocpp";
     repo = "rstd";
-    rev = "1cc9aeb910a391bc5a3fa02f8562ceb6c5ea380a";
-    hash = "sha256-5PekerfPm232msAYgyd79SVRLiEHB3O0vTYZGI4m06Q=";
+    rev = "88b47cf2c44f6c67943ebb4d8074383d40060652";
+    hash = "sha256-uzArs1LNBBQIS6kXg/BlySryFyOiHOptTbMc4PbkW1I=";
   };
 
   ligraphSrc = fetchFromGitHub {
@@ -53,15 +53,15 @@ let
   luatoSrc = fetchFromGitHub {
     owner = "litocpp";
     repo = "luato";
-    rev = "2abc89f1ecebd8083d47292146fc74f44afae694";
-    hash = "sha256-3HVCP4ooAidCojx8y3767NPWOPgmbzd8ZdNOEMXLFD0=";
+    rev = "54e82be9a191dda866eeb6809b5081ca3af67c89";
+    hash = "sha256-ZCJSA9Udztauz76WE5Rw1dsYjtrfY5dNqROjuD4zR7o=";
   };
 
   licryptoSrc = fetchFromGitHub {
     owner = "litocpp";
     repo = "licrypto";
-    rev = "96aafb32b2cb49f5889403e6272e5b0062926b17";
-    hash = "sha256-N//Q1+kgUVYp30FoH+StnOBs1tsr1EvDh5rWZ8Yp8Xg=";
+    rev = "fbbb8017aa3d780bd614e2d334f8d1c952681123";
+    hash = "sha256-Iz9WRNYgJMfOFaKesvMqSFEZY0Xop1rGbNYuLiJt0yo=";
   };
 
   lirestoSrc = fetchFromGitHub {
@@ -74,13 +74,13 @@ in
 llvmPackages_22.libcxxStdenv.mkDerivation
   (finalAttrs: {
     pname = "lito";
-    version = "0.8.15";
+    version = "0.8.17";
 
     src = fetchFromGitHub {
       owner = "litocpp";
       repo = "lito";
       tag = "v${finalAttrs.version}";
-      hash = "sha256-4LuemFlQJj+eyYNTaFCx/XUJHO0KhPLqQzbZI//fWO8=";
+      hash = "sha256-9q7aKajr4frAslJymlCU/4SpIZyXuwMtBEsuFaqT3xo=";
     };
 
     nativeBuildInputs = [
