@@ -40,9 +40,9 @@ let
   # devtools-frontend requires GN's public_inputs support from its pinned revision.
   gnPinned =
     (gn.override {
-      version = "0-unstable-8bd5f7a";
-      rev = "8bd5f7a61c5b59296a1826b1a1062cd7d9eb78ae";
-      hash = "sha256-fiuyMKNfzlBwQF0ttOO+pPtDbopFaDswykCbZXybT2Y=";
+      version = "0-unstable-3592282";
+      rev = "3592282f644d1cad80a621d2789de2b6cf6ce16a";
+      hash = "sha256-GY7wvhw2ACTZl5yOK+1b6kaIW8QrfxY9PI8CXPtOyyQ=";
     }).overrideAttrs
       {
         # Newer GN invokes $LD with compiler driver flags (-Wl,...) unless unset.
@@ -54,20 +54,20 @@ let
   devtoolsFrontend = fetchFromGitHub {
     owner = "ChromeDevTools";
     repo = "devtools-frontend";
-    rev = "7f11eaf713bd15f733cc967e20df5dedd4485a24";
-    hash = "sha256-7uVbqc3xABsRbCXzhtSdoa9zRdTHE6sbucD93Am/Jn0=";
+    rev = "f14b7ed8316b705bad7ebb14df8ef3a85f00ac85";
+    hash = "sha256-AdjZ4eMYVv3E5E8qJepmbGeGzV8lbQDDl7Am8AKOVXo=";
   };
 
   devtoolsFrontendNodeModules = fetchurl {
     name = "devtools-frontend-node-modules.tar.gz";
-    url = "https://storage.googleapis.com/chromium-nodejs/devtools-frontend/c67f72622077f8d20a0d641e63f95772120577b846ace3e3d434db9f13188350";
-    hash = "sha256-xn9yYiB3+NIKDWQeY/lXchIFd7hGrOPj1DTbnxMYg1A=";
+    url = "https://storage.googleapis.com/chromium-nodejs/devtools-frontend/c5a8e5ddc6825ba0af9e82183491e53640c9a4b70e590637c3ed3bd7c6e4cd21";
+    hash = "sha256-xajl3caCW6CvnoIYNJHlNkDJpLcOWQY3w+0718bkzSE=";
   };
 
   chromiumBuild = fetchFromGitiles {
     url = "https://chromium.googlesource.com/chromium/src/build";
-    rev = "075a86879493459a32a7348168b607ac9d16585c";
-    hash = "sha256-ngg/oiOpcwAoHyTbi7DOR5Stc8XuwdZkRbi+ZlYWFCU=";
+    rev = "14cfcb89cc7e4bf100cd7bd0a3024a21636da29a";
+    hash = "sha256-GoW/kDoNygDDyBlTuyjnMIdOpckC5U+KSreknZ2Z0w4=";
   };
 
   inspectorProtocol = fetchFromGitiles {
@@ -78,13 +78,13 @@ let
 in
 buildNpmPackage (finalAttrs: {
   pname = "chrome-devtools";
-  version = "1.16.0";
+  version = "1.17.0";
 
   src = fetchFromGitHub {
     owner = "ChromeDevTools";
     repo = "chrome-devtools-mcp";
     tag = "chrome-devtools-mcp-v${finalAttrs.version}";
-    hash = "sha256-Fe2zMthANAi+NOJg05RB4eNFzmglQc/aJRNWTz+SW28=";
+    hash = "sha256-TXdvgVZ5axSRXyeS/hP80zKrNhL1RA3GgobzStT/sb0=";
 
     postFetch = ''
       ${getExe npm-lockfile-fix} "$out/package-lock.json"
@@ -92,7 +92,7 @@ buildNpmPackage (finalAttrs: {
   };
 
   nodejs = nodejs_24;
-  npmDepsHash = "sha256-rgwJ4JyytBSwnPLPLn5qsYABGES9bW6kIN64xQtso+c=";
+  npmDepsHash = "sha256-s7bUoT5hyohRfGWx9CJBoyUYHFrN8NcKN68c78w/Hy0=";
 
   # Populate the devtools-frontend checkout and wire Nixpkgs build tools in place of gclient/CIPD.
   postUnpack = ''
@@ -137,11 +137,6 @@ buildNpmPackage (finalAttrs: {
   env = {
     PUPPETEER_SKIP_DOWNLOAD = "true";
   };
-
-  # npmConfigHook skips the root prepare script, which fixes trace-engine types.
-  preBuild = ''
-    node scripts/prepare.ts
-  '';
 
   buildPhase = ''
     runHook preBuild
