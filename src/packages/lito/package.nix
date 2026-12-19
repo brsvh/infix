@@ -143,6 +143,11 @@ llvmPackages_22.libcxxStdenv.mkDerivation
       "fortify3"
     ];
 
+    # Strip local symbol tables from the release binary; upstream CPack strips it too.
+    stripAllList = [
+      "bin"
+    ];
+
     doInstallCheck = true;
 
     nativeInstallCheckInputs = [
@@ -173,10 +178,10 @@ llvmPackages_22.libcxxStdenv.mkDerivation
 
           pname = "${pname}-source-bundle";
 
+          # Project preparation probes clang++ and lld even during `lito fetch`.
           nativeBuildInputs = [
             cacert
             cargo
-            cmake
             curl
             git
             git-lfs
