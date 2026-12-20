@@ -27,6 +27,17 @@ final: prev: {
             };
 
           melpaPackages = p.melpaPackages // {
+            ob-nix = p.melpaPackages.ob-nix.overrideAttrs (
+              finalAttrs: prevAttrs: {
+                patches = prevAttrs.patches or [ ] ++ [
+                  (
+                    melpa-packages
+                    + /ob-nix/0001-Default-verbosity-to-nil.patch
+                  )
+                ];
+              }
+            );
+
             sly-macrostep =
               p.melpaPackages.sly-macrostep.overrideAttrs
                 (
