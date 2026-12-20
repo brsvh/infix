@@ -11,6 +11,8 @@ final: prev: {
 
       melpa-packages = ../emacs-packages/melpa-packages;
 
+      nongnu-packages = ../emacs-packages/nongnu-packages;
+
       scope =
         f: p:
         p.override {
@@ -68,6 +70,29 @@ final: prev: {
                       rev = "869f2a668c6a0f7d5b23b0d52fa8f6be20f41cb1";
                       hash = "sha256-ZWp3+aPFh1h7ib0+InmPbsZBYwpAyFlIuAltM7No13M=";
                     };
+                  }
+                );
+          };
+
+          nongnuPackages = p.nongnuPackages // {
+            haskell-ts-mode =
+              p.nongnuPackages.haskell-ts-mode.overrideAttrs
+                (
+                  finalAttrs: prevAttrs: {
+                    dontUnpack = false;
+
+                    patches = prevAttrs.patches or [ ] ++ [
+                      (
+                        nongnu-packages
+                        + /haskell-ts-mode/0001-Fix-type_synonym-tree-sitter-node-name.patch
+                      )
+                    ];
+
+                    preInstall = ''
+                      ${prevAttrs.preInstall or ""}
+                      src="$PWD/../${finalAttrs.ename}-${finalAttrs.version}.tar"
+                      tar -cf "$src" -C .. "$(basename "$PWD")"
+                    '';
                   }
                 );
           };

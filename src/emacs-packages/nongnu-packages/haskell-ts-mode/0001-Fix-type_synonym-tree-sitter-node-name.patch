@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bingshan Chang <chang@bingshan.org>
+Date: Mon, 21 Dec 2026 03:34:00 +0800
+Subject: [PATCH] Fix type_synonym tree-sitter node name
+
+* haskell-ts-mode.el (haskell-ts-font-lock): Rename `type_synomym' to
+`type_synonym' to match `tree-sitter-haskell' 0.24.1+.
+---
+ haskell-ts-mode.el | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/haskell-ts-mode.el b/haskell-ts-mode.el
+--- a/haskell-ts-mode.el
++++ b/haskell-ts-mode.el
+@@ -186,7 +186,7 @@
+      (data_constructor
+       (prefix field: (_) @haskell-ts--fontify-arg))
+      (type_params (_) @font-lock-variable-name-face)
+-     (type_synomym (name) @font-lock-type-face)
++     (type_synonym (name) @font-lock-type-face)
+      (data_type name: (name) @font-lock-type-face)
+      (newtype name: (name) @font-lock-type-face)
+      (deriving "deriving" @font-lock-keyword-face
+-- 
+2.52.0
