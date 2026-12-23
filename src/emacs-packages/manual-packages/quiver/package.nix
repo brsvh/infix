@@ -29,8 +29,8 @@ let
 
   src = fetchgit {
     url = "https://github.com/vidjuheffex/quiver.git";
-    rev = "692164976ccd7206ab52a977db14c338def56e5b";
-    hash = "sha256-2ArTFc23v9UQi6Cd90s9mOBWf39lGXuue1R5hWT9YN0=";
+    rev = "908c585e3067d0771b5eb155432739784787e25f";
+    hash = "sha256-U79YA3a0m7XwIqslNMvWuUUypOguZfRBWP5hUZ/C/EQ=";
   };
 
   meta = {
