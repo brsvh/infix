@@ -7,8 +7,6 @@
 }:
 let
   inherit (lib)
-    mapAttrs'
-    nameValuePair
     optionalAttrs
     ;
 
@@ -56,43 +54,36 @@ in
         ];
 
         # Ref filtering schedules trusted contributions; it is not a sandbox.
-        onPush = optionalAttrs trustedMain (
-          {
-            checkFlake = {
-              outputs = {
-                checks = self.checks.${system};
-              };
+        onPush = optionalAttrs trustedMain {
+          buildPackages = {
+            outputs = {
+              packages = packageOutputs;
             };
-          }
-          // mapAttrs' (
-            name: outputs:
-            nameValuePair "buildPackage/${name}" {
-              outputs = {
-                packages = outputs;
-              };
-            }
-          ) packageOutputs
-          // mapAttrs' (
-            name: outputs:
-            nameValuePair "publishPackage/${name}" {
-              outputs = {
-                effects = {
-                  publish = import ./publish.nix {
-                    inherit
-                      cache
-                      hci-effects
-                      name
-                      outputs
-                      rev
-                      ;
+          };
 
-                    pkgs = base;
-                  };
+          checkFlake = {
+            outputs = {
+              checks = self.checks.${system};
+            };
+          };
+
+          publishPackages = {
+            outputs = {
+              effects = {
+                publish = import ./publish.nix {
+                  inherit
+                    cache
+                    hci-effects
+                    rev
+                    ;
+
+                  packages = packageOutputs;
+                  pkgs = base;
                 };
               };
-            }
-          ) packageOutputs
-        );
+            };
+          };
+        };
       };
   };
 }

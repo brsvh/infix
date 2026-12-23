@@ -291,10 +291,11 @@ export default async function ({ github, context, core }) {
       ].includes(job.jobType)
         && job.jobName === null)
         || (job.jobType === 'OnPush'
-          && (job.jobName === 'checkFlake'
-            || /^(?:buildPackage|publishPackage)\/[a-z0-9-]+$/.test(
-              job.jobName,
-            ))))
+          && [
+            'buildPackages',
+            'checkFlake',
+            'publishPackages',
+          ].includes(job.jobName)))
     );
   }
 

@@ -1,14 +1,14 @@
 {
   cache,
   hci-effects,
-  name,
-  outputs,
+  packages,
   pkgs,
   rev,
 }:
 let
   inherit (pkgs.lib)
     attrValues
+    mapAttrs
     toJSON
     ;
 
@@ -17,16 +17,17 @@ let
       (toJSON {
         inherit
           cache
-          name
           rev
           ;
 
         # Keep the output contexts so the Effect depends on every output.
-        roots = map toString (attrValues outputs);
+        packages = mapAttrs (
+          _: outputs: map toString (attrValues outputs)
+        ) packages;
       });
 in
 hci-effects.mkEffect {
-  name = "publish-${name}";
+  name = "publish-packages";
   dontUnpack = true;
 
   inputs = with pkgs; [
