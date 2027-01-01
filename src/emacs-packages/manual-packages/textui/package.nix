@@ -14,8 +14,8 @@ let
 
   src = fetchgit {
     url = "https://github.com/yibie/textui.git";
-    rev = "f3bf19109a1e5304ffcadd61809e975b47350e7c";
-    hash = "sha256-wykekboJStk5Nv8tpYpgzgQTT+4W9hQlOndZbI6SLR0=";
+    rev = "b2a5720b72b88582e6b0d876d7bde4f7f5de50e0";
+    hash = "sha256-taCd5IE9sWXbX8gf18KIc9a9y4Yy5SkZiTTDV4Ldlfo=";
   };
 
   meta = {
