@@ -75,7 +75,7 @@ llvmPackages_22.stdenv.mkDerivation (finalAttrs: {
       version
       ;
 
-    hash = "sha256-BVyz8TUfFn/WiXbwAFZVxzciuO9irlWwyZuZMqANOB8=";
+    hash = "sha256-4ucGE5L21jXLm0xspveNf48ruLq6/6GzaKKEfimYS6Y=";
   };
 
   disallowedReferences = [
