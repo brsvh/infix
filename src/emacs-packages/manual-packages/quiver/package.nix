@@ -25,12 +25,12 @@ let
   ext =
     stdenv.hostPlatform.extensions.sharedLibrary;
 
-  version = "0.6.2";
+  version = "0.7.1";
 
   src = fetchgit {
     url = "https://github.com/vidjuheffex/quiver.git";
-    rev = "3849f03e22c930cce12b50ce093992737349f4f5";
-    hash = "sha256-lV+Zk/r3RAHC77w5Pjt3+V1Lug36lHIBpZvubLEX4vU=";
+    rev = "c703d9ac498cc3f5e15e14530dcf3cbb21198342";
+    hash = "sha256-7a+vejkIPdBC/QCx/86BW6ntsIRJskyr/VsbALoKiSs=";
   };
 
   meta = {
